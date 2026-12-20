@@ -1,0 +1,35 @@
+{
+  "best_model_name": "5_Gradient_Boosting",
+  "feature_cols": [
+    "season_win_avg_diff",
+    "season_goals_for_avg_diff",
+    "season_goals_against_avg_diff",
+    "season_shots_for_avg_diff",
+    "season_shots_against_avg_diff",
+    "recent_win_avg_diff",
+    "recent_goals_for_avg_diff",
+    "recent_goals_against_avg_diff",
+    "recent_shots_for_avg_diff",
+    "recent_shots_against_avg_diff",
+    "season_shooting_pct_diff",
+    "season_save_pct_diff",
+    "season_pp_pct_diff",
+    "season_pk_pct_diff",
+    "rest_days_diff",
+    "back_to_back_diff",
+    "home_advantage"
+  ],
+  "val_metrics": {
+    "log_loss": 0.6871965713292768,
+    "brier": 0.24709438251727284,
+    "roc_auc": 0.5656591005148698,
+    "accuracy": 0.5348297213622291
+  },
+  "test_metrics": {
+    "log_loss": 0.6731677558849403,
+    "brier": 0.24029417963303526,
+    "roc_auc": 0.608316048742546,
+    "accuracy": 0.5755395683453237
+  },
+  "model_type": "sklearn"
+}

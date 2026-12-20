@@ -1,0 +1,16 @@
+# Python and virtual environments
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# macOS and IDE files
+.DS_Store
+.vscode/
+.idea/
+
+# Local raw API cache
+data/cache/
+*.log
+.env
+EOF
