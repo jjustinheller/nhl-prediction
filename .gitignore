@@ -10,7 +10,6 @@ __pycache__/
 .idea/
 
 # Local raw API cache
-data/cache/
+data/raw/cache/
 *.log
 .env
-EOF
