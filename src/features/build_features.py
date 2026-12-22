@@ -1,8 +1,71 @@
 import pandas as pd
 import numpy as np
 
+# Arizona moved to Utah, so treat them as one franchise for history
+FRANCHISE = {"ARI": "UTA"}
 
-def build_pregame_features(games_df: pd.DataFrame, recent_window: int = 10) -> pd.DataFrame:
+
+def add_elo(df: pd.DataFrame, k: float = 6.0, home_adv: float = 35.0, carry: float = 0.7) -> pd.Series:
+    """
+    Pregame Elo difference (home - away) for games already in date order.
+    Each rating is read BEFORE that game's result is used to update it.
+    Ratings are pulled toward 1500 between seasons.
+    """
+    ratings: dict[str, float] = {}
+    season = None
+    diffs = []
+    for g in df.itertuples():
+        if g.season != season:
+            ratings = {t: 1500 + carry * (r - 1500) for t, r in ratings.items()}
+            season = g.season
+        home = FRANCHISE.get(g.home_team, g.home_team)
+        away = FRANCHISE.get(g.away_team, g.away_team)
+        rh, ra = ratings.get(home, 1500.0), ratings.get(away, 1500.0)
+        diffs.append(rh - ra)
+        expected = 1 / (1 + 10 ** (-(rh - ra + home_adv) / 400))
+        change = k * (int(g.home_goals > g.away_goals) - expected)
+        ratings[home], ratings[away] = rh + change, ra - change
+    return pd.Series(diffs, index=df.index)
+
+
+def blend_with_last_season(team_games: pd.DataFrame, prior_games: int) -> None:
+    """
+    Blend each season-to-date stat with the team's final value from the season
+    before. Last season counts as `prior_games` games, so it fades over time.
+    """
+    ratios = {
+        "season_shooting_pct": ("goals_for", "shots_for", False),
+        "season_save_pct": ("goals_against", "shots_against", True),
+        "season_pp_pct": ("pp_goals", "pp_opps", False),
+        "season_pk_pct": ("pk_goals_against", "pk_opps", True),
+    }
+    franchise = team_games["team"].replace(FRANCHISE)
+    totals = team_games.groupby([franchise, team_games["season"]]).sum(numeric_only=True)
+    counts = team_games.groupby([franchise, team_games["season"]]).size()
+
+    last = {}
+    for col in ["win", "goals_for", "goals_against", "shots_for", "shots_against"]:
+        last[f"season_{col}_avg"] = totals[col] / counts
+    for name, (num, den, invert) in ratios.items():
+        value = totals[num] / totals[den]
+        last[name] = 1 - value if invert else value
+
+    # season ids look like 20232024, so the following season is +10001
+    keys = pd.MultiIndex.from_arrays([franchise, team_games["season"] - 10001])
+    n = team_games["games_played_prior"]
+    for name, values in last.items():
+        prior = pd.Series(values.reindex(keys).to_numpy(), index=team_games.index)
+        current = team_games[name].fillna(prior)
+        blended = (n * current + prior_games * prior) / (n + prior_games)
+        team_games[name] = blended.fillna(team_games[name])
+
+
+def build_pregame_features(
+    games_df: pd.DataFrame,
+    recent_window: int = 10,
+    use_elo: bool = True,
+    prior_games: int = 20,
+) -> pd.DataFrame:
     """
     Build strictly leakage-free pre-game differential features.
 
@@ -103,6 +166,37 @@ def build_pregame_features(games_df: pd.DataFrame, recent_window: int = 10) -> p
     team_games["season_pp_pct"] = cum_ppg / cum_ppo.replace(0, np.nan)
     team_games["season_pk_pct"] = 1.0 - (cum_pkga / cum_pko.replace(0, np.nan))
 
+    if prior_games > 0:
+        blend_with_last_season(team_games, prior_games)
+
+    # Shot share and goal differential over the previous N games
+    share = team_games["shots_for"] / (team_games["shots_for"] + team_games["shots_against"])
+    goal_diff = team_games["goals_for"] - team_games["goals_against"]
+    for name, values, window in [
+        ("shot_share_10", share, 10),
+        ("shot_share_25", share, 25),
+        ("goal_diff_5", goal_diff, 5),
+        ("goal_diff_25", goal_diff, 25),
+    ]:
+        team_games[name] = values.groupby(team_games["team"]).transform(
+            lambda x: x.shift(1).rolling(window, min_periods=1).mean()
+        )
+
+    # Schedule fatigue: games in the previous 6 days, and length of current road trip
+    team_games["games_last_6_days"] = 0
+    for _, group in team_games.groupby("team"):
+        dates = group["game_date"].to_numpy()
+        team_games.loc[group.index, "games_last_6_days"] = [
+            int((dates[:i] >= dates[i] - np.timedelta64(6, "D")).sum())
+            for i in range(len(dates))
+        ]
+    venue_block = (
+        team_games["is_home"] != team_games.groupby("team")["is_home"].shift()
+    ).cumsum()
+    team_games["road_trip_length"] = np.where(
+        team_games["is_home"] == 0, team_games.groupby(venue_block).cumcount() + 1, 0
+    )
+
     feature_cols = [
         "season_win_avg",
         "season_goals_for_avg",
@@ -120,6 +214,12 @@ def build_pregame_features(games_df: pd.DataFrame, recent_window: int = 10) -> p
         "season_pk_pct",
         "rest_days",
         "back_to_back",
+        "shot_share_10",
+        "shot_share_25",
+        "goal_diff_5",
+        "goal_diff_25",
+        "games_last_6_days",
+        "road_trip_length",
     ]
 
     # Split back into home and away pre-game snapshots
@@ -139,6 +239,9 @@ def build_pregame_features(games_df: pd.DataFrame, recent_window: int = 10) -> p
 
     # Constant home advantage indicator (useful if you later randomize team orientation)
     out["home_advantage"] = 1.0
+
+    if use_elo:
+        out["elo_diff"] = add_elo(df).set_axis(df["game_id"]).reindex(out["game_id"]).to_numpy()
 
     # Drop very early season games where prior stats do not exist yet
     out = out.dropna().reset_index(drop=True)

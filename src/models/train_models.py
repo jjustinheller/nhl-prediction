@@ -96,7 +96,7 @@ def train_and_evaluate() -> None:
         "2_Logistic_Regression": Pipeline(
             [
                 ("scaler", StandardScaler()),
-                ("clf", LogisticRegression(C=0.1, max_iter=1000, random_state=42)),
+                ("clf", LogisticRegression(C=0.01, max_iter=1000, random_state=42)),
             ]
         ),
         "3_Decision_Tree": DecisionTreeClassifier(

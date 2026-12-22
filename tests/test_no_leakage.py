@@ -42,3 +42,17 @@ def test_no_future_data_used():
     row_mod = feats_modified[feats_modified["game_id"] == 2].reset_index(drop=True)
 
     pd.testing.assert_frame_equal(row_orig, row_mod)
+
+def test_game_does_not_use_its_own_result():
+    original = make_sample_games()
+    modified = original.copy()
+    cols = ["home_goals", "away_goals", "home_shots", "home_pp_goals"]
+    modified.loc[modified["game_id"] == 2, cols] = [0, 9, 99, 3]
+
+    a = build_pregame_features(original)
+    b = build_pregame_features(modified)
+
+    pd.testing.assert_frame_equal(
+        a[a["game_id"] == 2].drop(columns="home_win"),
+        b[b["game_id"] == 2].drop(columns="home_win"),
+    )

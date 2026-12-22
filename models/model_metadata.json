@@ -1,5 +1,5 @@
 {
-  "best_model_name": "5_Gradient_Boosting",
+  "best_model_name": "4_Random_Forest",
   "feature_cols": [
     "season_win_avg_diff",
     "season_goals_for_avg_diff",
@@ -17,19 +17,26 @@
     "season_pk_pct_diff",
     "rest_days_diff",
     "back_to_back_diff",
-    "home_advantage"
+    "shot_share_10_diff",
+    "shot_share_25_diff",
+    "goal_diff_5_diff",
+    "goal_diff_25_diff",
+    "games_last_6_days_diff",
+    "road_trip_length_diff",
+    "home_advantage",
+    "elo_diff"
   ],
   "val_metrics": {
-    "log_loss": 0.6871965713292768,
-    "brier": 0.24709438251727284,
-    "roc_auc": 0.5656591005148698,
-    "accuracy": 0.5348297213622291
+    "log_loss": 0.6873846432149855,
+    "brier": 0.2472078464860479,
+    "roc_auc": 0.5654128686014971,
+    "accuracy": 0.5426829268292683
   },
   "test_metrics": {
-    "log_loss": 0.6731677558849403,
-    "brier": 0.24029417963303526,
-    "roc_auc": 0.608316048742546,
-    "accuracy": 0.5755395683453237
+    "log_loss": 0.6631039257192365,
+    "brier": 0.23540032400179983,
+    "roc_auc": 0.6400609713850205,
+    "accuracy": 0.597623089983022
   },
   "model_type": "sklearn"
 }
