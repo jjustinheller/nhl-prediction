@@ -1,37 +1,144 @@
-# NHL Pregame Win-Probability Model
+# 🤖 AI/ML Stock Trading Bot
+### Paper Trading Edition — No Real Money at Risk
 
-End-to-end machine learning pipeline predicting NHL regular-season home win probabilities using leak-free pregame team differentials.
+---
 
-## Architecture
-- **Ingestion:** Idempotent NHL API fetcher with local caching (`2022-2023` through `2026-2027` seasons).
-- **Feature Engineering:** 23 rolling pregame differential features (`home - away`) with strict temporal shifting to prevent data leakage.
-- **Validation Strategy:** Chronological season split:
-  - Train: `2022-2023`, `2023-2024`, `2024-2025`
-  - Validation: `2025-2026`
-  - Holdout Test: `2026-2027`
+## ⚡ Quick Start (5 Steps)
 
-## Experiment Log
+### Step 1 — Get a Free Alpaca Account
+1. Go to **https://alpaca.markets** and click "Sign Up Free"
+2. Complete registration (no credit card needed for paper trading)
+3. Go to your dashboard → **Paper Trading** section
+4. Click **"View API Keys"** and copy your:
+   - `API Key ID`
+   - `Secret Key`
 
-### v1: Baseline Team Differentials (23 Features)
+---
 
-#### Validation Set (2025-2026 Season)
-| Model | Log-Loss | Brier Score | ROC-AUC | Accuracy |
-| :--- | :---: | :---: | :---: | :---: |
-| 5_Gradient_Boosting | 0.6872 | 0.2471 | 0.5657 | 0.5348 |
-| 4_Random_Forest | 0.6875 | 0.2472 | 0.5647 | 0.5472 |
-| 2_Logistic_Regression | 0.6881 | 0.2475 | 0.5645 | 0.5356 |
-| 6_Neural_Net_MLP | 0.6915 | 0.2491 | 0.5604 | 0.5433 |
-| 1_Dummy_Prior | 0.6928 | 0.2498 | 0.5000 | 0.5232 |
-| 3_Decision_Tree | 0.7051 | 0.2554 | 0.5448 | 0.5356 |
+### Step 2 — Install Python Dependencies
+```bash
+pip install -r requirements.txt
+```
 
-#### Holdout Test Set (2026-2027 Season)
-| Model | Log-Loss | Brier Score | ROC-AUC | Accuracy |
-| :--- | :---: | :---: | :---: | :---: |
-| 6_Neural_Net_MLP | 0.6617 | 0.2350 | 0.6354 | 0.5881 |
-| 2_Logistic_Regression | 0.6618 | 0.2352 | 0.6364 | 0.5647 |
-| 4_Random_Forest | 0.6689 | 0.2385 | 0.6186 | 0.5647 |
-| 5_Gradient_Boosting | 0.6732 | 0.2403 | 0.6083 | 0.5755 |
-| 3_Decision_Tree | 0.6848 | 0.2460 | 0.6033 | 0.5558 |
-| 1_Dummy_Prior | 0.6931 | 0.2500 | 0.5000 | 0.5216 |
+---
 
-**Key Takeaway (v1):** Every trained model beat the zero-feature Dummy Prior (`0.6931` test log-loss). Smooth regularized models (`Neural_Net_MLP` at `0.6617` and `Logistic_Regression` at `0.6618`) generalized better out-of-sample than tree ensembles.
+### Step 3 — Set Your API Keys
+**Mac/Linux:**
+```bash
+export ALPACA_API_KEY="your_api_key_here"
+export ALPACA_SECRET_KEY="your_secret_key_here"
+```
+
+**Windows (Command Prompt):**
+```cmd
+set ALPACA_API_KEY=your_api_key_here
+set ALPACA_SECRET_KEY=your_secret_key_here
+```
+
+**Windows (PowerShell):**
+```powershell
+$env:ALPACA_API_KEY="your_api_key_here"
+$env:ALPACA_SECRET_KEY="your_secret_key_here"
+```
+
+---
+
+### Step 4 — (Optional) Customize Settings
+Open `bot.py` and find the `CONFIG` section at the top:
+
+```python
+CONFIG = {
+    "watchlist": ["AAPL", "MSFT", "GOOGL", "AMZN", "NVDA"],  # stocks to trade
+    "max_position_pct": 0.10,   # max 10% of portfolio per stock
+    "stop_loss_pct":    0.05,   # sell if down 5%
+    "take_profit_pct":  0.10,   # sell if up 10%
+    "min_confidence":   0.65,   # only trade when ML is 65%+ confident
+    ...
+}
+```
+
+---
+
+### Step 5 — Run the Bot
+```bash
+python bot.py
+```
+
+---
+
+## 🧠 How the AI Works
+
+The bot uses a **Random Forest** machine learning model trained on:
+
+| Feature Category | Examples |
+|-----------------|---------|
+| Price momentum   | 1, 3, 5, 10, 20-day returns |
+| Moving averages  | SMA/EMA 5, 10, 20, 50-day |
+| RSI              | 14-day Relative Strength Index |
+| MACD             | Signal line, histogram |
+| Bollinger Bands  | %B, bandwidth |
+| Volatility       | ATR, rolling std dev |
+| Volume           | Volume ratio, trend |
+| Candlestick      | Body size, upper/lower wick |
+
+**Training Label:** "Did the stock rise >2% in the next 5 days?"
+
+The bot only trades when the model is **≥65% confident** in a signal.
+
+---
+
+## 🛡️ Risk Management
+
+| Setting | Default | What it does |
+|---------|---------|-------------|
+| Max position | 10% | Never puts more than 10% of portfolio in one stock |
+| Stop loss | 5% | Auto-sells if a position drops 5% |
+| Take profit | 10% | Auto-sells if a position gains 10% |
+| Min confidence | 65% | Only trades when ML model is sure |
+
+---
+
+## 📊 What You'll See
+
+```
+2024-01-15 10:30:00 | INFO | 🔄 Cycle at 2024-01-15 10:30:00
+2024-01-15 10:30:05 | INFO | 📚 Training model for AAPL...
+2024-01-15 10:30:12 | INFO | AAPL: Model trained | Accuracy: 67.3% | Samples: 892
+2024-01-15 10:30:13 | INFO |   AAPL: signal=BUY | conf=71.2% | price=$182.45
+2024-01-15 10:30:13 | INFO | 🟢 BUY AAPL | 54 shares @ $182.45 | Confidence: 71.2%
+2024-01-15 10:30:14 | INFO |   MSFT: signal=HOLD | conf=58.1% | price=$374.20 | no trade
+2024-01-15 10:31:15 | INFO | 💼 Portfolio Value: $100,000.00
+```
+
+---
+
+## ⚠️ Important Disclaimers
+
+- **This is paper trading only** — no real money involved
+- **Past ML accuracy does NOT guarantee future profits**
+- **Never trade money you can't afford to lose**
+- This bot is for **educational purposes**
+- Always consult a financial advisor before real investing
+
+---
+
+## 🔧 Troubleshooting
+
+| Problem | Solution |
+|---------|---------|
+| "No Alpaca keys found" | Set environment variables (Step 3) |
+| `ModuleNotFoundError` | Run `pip install -r requirements.txt` |
+| "Not enough data" | Symbol may be too new; try different stocks |
+| Bot not trading | Check `min_confidence` — lower it slightly to test |
+
+---
+
+## 📁 Files
+
+```
+trading_bot/
+├── bot.py           ← Main bot (all logic here)
+├── requirements.txt ← Python dependencies
+├── README.md        ← This file
+└── trading_bot.log  ← Generated when bot runs
+```
